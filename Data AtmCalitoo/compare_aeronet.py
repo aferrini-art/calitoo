@@ -70,10 +70,14 @@ def load_aeronet(path=AERONET_FILE):
     df["date"] = df["datetime_utc"].dt.date
     channels = sorted(int(c[4:-2]) for c in df.columns
                       if c.startswith("AOD_") and c.endswith("nm") and df[c].notna().any())
-    exact = {w: df[f"Exact_Wavelengths_of_AOD(um)_{w}nm"].iloc[0] * 1000 for w in channels}
+    # exact wavelengths: per row for the interpolation (a row with a missing channel has -999 there;
+    # taking row 0 for the whole file made every row NaN when row 0 was incomplete, e.g. Davos 29 Nov
+    # 2026). meta["exact"] keeps one value per channel: the first valid one.
+    ex_row = {w: df[f"Exact_Wavelengths_of_AOD(um)_{w}nm"] * 1000 for w in channels}
+    exact = {w: ex_row[w].dropna().iloc[0] for w in channels}
     for target, (w1, w2) in INTERP_PAIRS.items():
         a1, a2 = df[f"AOD_{w1}nm"], df[f"AOD_{w2}nm"]
-        l1, l2 = np.log(exact[w1]), np.log(exact[w2])
+        l1, l2 = np.log(ex_row[w1]), np.log(ex_row[w2])
         with np.errstate(invalid="ignore", divide="ignore"):
             slope = (np.log(a2) - np.log(a1)) / (l2 - l1)
             df[f"aod_{target}"] = np.exp(np.log(a1) + slope * (np.log(target) - l1))
