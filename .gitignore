@@ -12,3 +12,6 @@ __pycache__/
 *.key
 *credentials*
 *secret*
+
+# Python virtual environment
+.venv/
